@@ -1,29 +1,35 @@
 const front='public/images/mini-evo-front.png', back='public/images/mini-evo-back.png', side='public/images/mini-evo-side.png', brown='public/images/mini-evo-brown-cutout.png';
 const turn=document.querySelector('.turnable'), turnVideo=turn.querySelector('.turn-video');let dragActive=false,pointerStartX=0,dragStartTime=0;
-function updateHeroCoverState(){const hero=document.querySelector('.hero');document.body.classList.toggle('hero-cover-active',hero.getBoundingClientRect().bottom>innerHeight*.82)}
+const hero = document.querySelector('.hero');
+const heroScene = hero.querySelector('.hero-scene');
+
+function updateHeroCoverState() {
+  const visibleHeight = hero.getBoundingClientRect().bottom;
+  const sceneHeight = heroScene.clientHeight || innerHeight;
+  const fade = Math.max(0, Math.min(1, (visibleHeight - sceneHeight * 0.72) / (sceneHeight * 0.28)));
+  heroScene.style.setProperty('--hero-edge-opacity', fade);
+
+}
 window.addEventListener('scroll',updateHeroCoverState,{passive:true});window.addEventListener('resize',updateHeroCoverState);updateHeroCoverState();
-const slowTurnRate=.065;
-function startSlowTurn(){turnVideo.playbackRate=slowTurnRate;turnVideo.play().catch(()=>{})}
-turnVideo.addEventListener('loadedmetadata',startSlowTurn);if(turnVideo.readyState>=1)startSlowTurn();
 turn.addEventListener('pointerdown',e=>{if(!Number.isFinite(turnVideo.duration)||turnVideo.duration<=0)return;dragActive=true;pointerStartX=e.clientX;dragStartTime=turnVideo.currentTime;turnVideo.pause();turn.setPointerCapture(e.pointerId)});
 turn.addEventListener('pointermove',e=>{if(!dragActive||!turn.hasPointerCapture(e.pointerId))return;const duration=turnVideo.duration,delta=(e.clientX-pointerStartX)*duration/(Math.max(1,turn.clientWidth)*1.5);turnVideo.currentTime=((dragStartTime+delta)%duration+duration)%duration});
-function finishTurn(){if(!dragActive)return;dragActive=false;startSlowTurn()}
-turn.addEventListener('pointerup',finishTurn);turn.addEventListener('pointercancel',finishTurn);
+function finishTurn(){if(!dragActive)return;dragActive=false}
+turn.addEventListener('pointerup',finishTurn);turn.addEventListener('pointercancel',finishTurn);turn.addEventListener('lostpointercapture',finishTurn);
 // Color drag and click.
 const drop=document.querySelector('.dropzone'), colorImg=document.querySelector('#color-camera-img'), colorStage=document.querySelector('.color-camera'), colorButtons=document.querySelectorAll('.swatch'), swatches=document.querySelector('.swatches');let activeTone='black';function setTone(tone){if(tone!=='brown')tone='black';if(tone===activeTone)return;activeTone=tone;const isBrown=tone==='brown';colorButtons.forEach(b=>{const selected=b.dataset.tone===tone;b.classList.toggle('active',selected);b.setAttribute('aria-pressed',String(selected))});swatches.dataset.activeTone=tone;document.querySelector('#tone-name').textContent=isBrown?'Brown':'Black';colorImg.alt=`Instax mini Evo in ${tone}`;colorStage.classList.add('changing');setTimeout(()=>{colorImg.src=isBrown?brown:front;colorImg.classList.toggle('brown-camera',isBrown);requestAnimationFrame(()=>requestAnimationFrame(()=>colorStage.classList.remove('changing')))},160)}
 document.querySelectorAll('.swatch').forEach(b=>{b.addEventListener('click',()=>setTone(b.dataset.tone));b.addEventListener('dragstart',e=>e.dataTransfer.setData('text/plain',b.dataset.tone))});drop.addEventListener('dragover',e=>{e.preventDefault();drop.classList.add('dragover')});drop.addEventListener('dragleave',()=>drop.classList.remove('dragover'));drop.addEventListener('drop',e=>{e.preventDefault();drop.classList.remove('dragover');setTone(e.dataTransfer.getData('text/plain'))});
 // Three scroll-led product details end in a scrubbed half-turn into the rear-camera view.
 const detailSteps=[
-  {title:'Lens',text:'A crisp lens brings every detail into focus.',img:'public/images/detail-lens.png',alt:'Instax mini Evo 렌즈 확대 이미지'},
-  {title:'Print<br>Lever',text:'Turn the lever to print a moment worth keeping.',img:'public/images/detail-print-lever.png',alt:'Instax mini Evo 프린트 레버 확대 이미지'},
-  {title:'Degree<br>Control Dial',text:'Choose the mood with ten levels of creative control.',img:'public/images/detail-degree-dial.png',alt:'Instax mini Evo 컨트롤 다이얼 확대 이미지'}
+  {title:'Lens',text:'A crisp lens brings every detail into focus.',img:'public/images/detail-reference-lens.png',alt:'Instax mini Evo 렌즈 확대 이미지'},
+  {title:'Print<br>Lever',text:'Turn the lever to print a moment worth keeping.',img:'public/images/detail-reference-lever.png',alt:'Instax mini Evo 프린트 레버 확대 이미지'},
+  {title:'Degree<br>Control Dial',text:'Choose the mood with ten levels of creative control.',img:'public/images/detail-reference-dial.png',alt:'Instax mini Evo 컨트롤 다이얼 확대 이미지'}
 ];
 const detail=document.querySelector('.details'),detailLeft=document.querySelector('.detail-left'),detailRight=document.querySelector('.detail-right'),detailCircle=document.querySelector('.detail-visual'),dtImg=document.querySelector('#detail-camera'),title=document.querySelector('#detail-title'),copy=document.querySelector('#detail-text'),count=document.querySelector('#detail-count'),detailDots=[...document.querySelectorAll('.detail-dot')],detailMeter=[...document.querySelectorAll('#detail-meter i')],detailMeterWrap=document.querySelector('#detail-meter'),detailTurn=document.querySelector('#detail-turn-video'),screenCamera=document.querySelector('.back-camera');
 let activeDetail=-1;
 let detailTransitionTimer=0;
 detailSteps.forEach(step=>{const preload=new Image();preload.src=step.img});
 function scrollToDetailStep(index){const range=Math.max(1,detail.offsetHeight-innerHeight),p=(index+.5)/4;window.scrollTo({top:window.scrollY+detail.getBoundingClientRect().top+range*p,behavior:'smooth'})}
-function updateDetail(){const rect=detail.getBoundingClientRect(),range=Math.max(1,detail.offsetHeight-innerHeight),p=Math.max(0,Math.min(1,-rect.top/range)),idx=Math.min(2,Math.floor(Math.min(.749999,p)*4)),turn=Math.max(0,Math.min(1,(p-.45)/.535)),handoff=Math.max(0,Math.min(1,(p-.99)/.01)),step=detailSteps[idx];document.body.classList.toggle('detail-focus',rect.top<=0&&rect.bottom>=innerHeight);document.body.style.setProperty('--detail-handoff',String(handoff));if(screenCamera)screenCamera.style.opacity=String(handoff);if(idx!==activeDetail){activeDetail=idx;detail.classList.add('detail-transitioning');clearTimeout(detailTransitionTimer);detailTransitionTimer=setTimeout(()=>{if(activeDetail!==idx)return;title.innerHTML=step.title;copy.textContent=step.text;count.textContent=`0${idx+1}`;dtImg.alt=step.alt;dtImg.src=step.img;detailDots.forEach((dot,i)=>dot.classList.toggle('active',i===idx));detailMeter.forEach((bar,i)=>bar.classList.toggle('active',i===3+idx));requestAnimationFrame(()=>{detail.classList.remove('detail-transitioning');updateDetail()});},150)}detailCircle.style.opacity=String(1-turn);const transitionOpacity=detail.classList.contains('detail-transitioning')?0:1-turn;detailLeft.style.opacity=detailRight.style.opacity=String(transitionOpacity);detailMeterWrap.style.opacity=String(transitionOpacity);count.style.opacity=String(1-turn);document.querySelector('.detail-controls').style.opacity=String(1-turn);if(detailTurn){const eased=turn*turn*(3-2*turn),duration=detailTurn.duration;if(Number.isFinite(duration)&&duration>0){const target=duration*.54*eased;if(Math.abs(detailTurn.currentTime-target)>.035)detailTurn.currentTime=target}detailTurn.style.opacity=String(turn*(1-handoff));detailTurn.style.transform=`translate(-50%,-50%) scale(${.76+.24*turn})`;} }
+function updateDetail(){const rect=detail.getBoundingClientRect(),range=Math.max(1,detail.offsetHeight-innerHeight),p=Math.max(0,Math.min(1,-rect.top/range)),idx=Math.min(2,Math.floor(Math.min(.749999,p)*4)),turn=Math.max(0,Math.min(1,(p-.75)/.235)),handoff=Math.max(0,Math.min(1,(p-.99)/.01)),step=detailSteps[idx];document.body.classList.toggle('detail-focus',rect.top<=0&&rect.bottom>=innerHeight);document.body.style.setProperty('--detail-handoff',String(handoff));if(screenCamera)screenCamera.style.opacity=String(handoff);if(idx!==activeDetail){activeDetail=idx;detail.classList.add('detail-transitioning');clearTimeout(detailTransitionTimer);detailTransitionTimer=setTimeout(()=>{if(activeDetail!==idx)return;title.innerHTML=step.title;detail.dataset.visibleDetail=String(idx);copy.textContent=step.text;count.textContent=`0${idx+1}`;dtImg.alt=step.alt;dtImg.src=step.img;detailDots.forEach((dot,i)=>dot.classList.toggle('active',i===idx));detailMeter.forEach((bar,i)=>bar.classList.toggle('active',i===3+idx));requestAnimationFrame(()=>{detail.classList.remove('detail-transitioning');updateDetail()});},150)}detailCircle.style.opacity=String(1-turn);const transitionOpacity=detail.classList.contains('detail-transitioning')?0:1-turn;detailLeft.style.opacity=detailRight.style.opacity=String(transitionOpacity);detailMeterWrap.style.opacity=String(transitionOpacity);count.style.opacity=String(1-turn);document.querySelector('.detail-controls').style.opacity=String(1-turn);if(detailTurn){const eased=turn*turn*(3-2*turn),duration=detailTurn.duration;if(Number.isFinite(duration)&&duration>0){const target=duration*.54*eased;if(Math.abs(detailTurn.currentTime-target)>.035)detailTurn.currentTime=target}detailTurn.style.opacity=String(turn*(1-handoff));detailTurn.style.transform=`translate(-50%,-50%) scale(${.76+.24*turn})`;} }
 detailTurn?.addEventListener('loadedmetadata',updateDetail);
 window.addEventListener('scroll',updateDetail,{passive:true});window.addEventListener('resize',updateDetail);detailDots.forEach((dot,i)=>dot.addEventListener('click',()=>scrollToDetailStep(i)));document.querySelector('#detail-prev').addEventListener('click',()=>scrollToDetailStep(Math.max(0,activeDetail-1)));document.querySelector('#detail-next').addEventListener('click',()=>scrollToDetailStep(Math.min(2,activeDetail+1)));updateDetail();
 // Lens and film effect controls for the rear-camera viewfinder.
@@ -46,14 +52,122 @@ function makeEffectVideo(current,id,className){if(current)return current;const v
 function drawCoverFrame(ctx,source,sourceWidth,sourceHeight,x,y,width,height){const scale=Math.max(width/sourceWidth,height/sourceHeight),cropWidth=width/scale,cropHeight=height/scale,sx=(sourceWidth-cropWidth)/2,sy=(sourceHeight-cropHeight)/2;ctx.drawImage(source,sx,sy,cropWidth,cropHeight,x,y,width,height);}
 function drawHalfFrame(){if(!halfFrameLive||lensEffects[lensIndex].key!=='half-frame'||!cameraStream){halfFrameRaf=0;return;}const sourceWidth=lcdLive.videoWidth,sourceHeight=lcdLive.videoHeight,cssWidth=lcdDisplay.clientWidth,cssHeight=lcdDisplay.clientHeight;if(sourceWidth&&sourceHeight&&cssWidth&&cssHeight){const width=Math.max(640,Math.round(cssWidth*(window.devicePixelRatio||1))),height=Math.round(width*cssHeight/cssWidth);if(halfFrameLive.width!==width||halfFrameLive.height!==height){halfFrameLive.width=width;halfFrameLive.height=height;}const ctx=halfFrameLive.getContext('2d');ctx.clearRect(0,0,width,height);drawCoverFrame(ctx,lcdLive,sourceWidth,sourceHeight,0,0,width,height/2);drawCoverFrame(ctx,lcdLive,sourceWidth,sourceHeight,0,height/2,width,height/2);}halfFrameRaf=requestAnimationFrame(drawHalfFrame);}
 function updateLiveEffects(){const lens=lensEffects[lensIndex],film=filters[filterIndex],combined=[lens.filter,film[2]].filter(value=>value&&value!=='none').join(' ')||'none',transform=lens.key==='mirror'?'scaleX(1)':lens.key==='fisheye'?'scaleX(-1) scale(1.24)':'scaleX(-1)';lcdDisplay.dataset.lensEffect=lens.key;lcdLive.style.filter=combined;lcdLive.style.transform=transform;lcdLive.style.borderRadius=lens.key==='fisheye'?'50%':'0';document.querySelector('.lcd-scene').style.filter=combined;if(lens.key==='half-frame'){halfFrameLive=makeEffectCanvas(halfFrameLive,'lcd-half-live','lcd-effect-live lcd-half-live');halfFrameLive.style.filter=combined;halfFrameLive.style.transform=transform;if(!halfFrameRaf)halfFrameRaf=requestAnimationFrame(drawHalfFrame);}else{if(halfFrameRaf)cancelAnimationFrame(halfFrameRaf);halfFrameRaf=0;halfFrameLive=removeEffectVideo(halfFrameLive);}if(lens.key==='double-exposure'){doubleExposureLive=makeEffectVideo(doubleExposureLive,'lcd-double-live','lcd-effect-live lcd-double-live');doubleExposureLive.srcObject=lcdLive.srcObject;doubleExposureLive.style.filter=combined;doubleExposureLive.style.transform=`${transform} translateX(8%)`;if(doubleExposureLive.srcObject)doubleExposureLive.play().catch(()=>{});}else doubleExposureLive=removeEffectVideo(doubleExposureLive);}
-function updateFilterTest(){if(!filterTestStage||!filterTestPhoto)return;const lens=lensEffects[lensIndex],film=filters[filterIndex],combined=[lens.filter,film[2]].filter(value=>value&&value!=='none').join(' ')||'none';if(lastTestLens>=0&&lastTestLens!==lensIndex)document.querySelectorAll('.lens-dial').forEach(dial=>{dial.classList.add('changing');setTimeout(()=>dial.classList.remove('changing'),360)});if(lastTestFilm>=0&&lastTestFilm!==filterIndex)document.querySelectorAll('.film-dial').forEach(dial=>{dial.classList.add('changing');setTimeout(()=>dial.classList.remove('changing'),360)});lastTestLens=lensIndex;lastTestFilm=filterIndex;filterTestStage.dataset.lensEffect=lens.key;filterTestStage.dataset.filmEffect=film[0].toLowerCase().replace(/[^a-z]+/g,'-');filterTestPhoto.style.filter=combined;filterTestPhoto.style.transform=lens.key==='mirror'?'scaleX(-1)':lens.key==='fisheye'?'scale(1.18)':'scale(1)';filterTestLensOverlay.dataset.effect=lens.key;filterTestHalfFrame.dataset.effect=lens.key;document.querySelectorAll('.lens-dial .dial-name').forEach(node=>node.textContent=lens.name.toUpperCase());document.querySelectorAll('.lens-dial .dial-count').forEach(node=>node.textContent=`${String(lensIndex+1).padStart(2,'0')} / 10`);document.querySelectorAll('.film-dial .dial-name').forEach(node=>node.textContent=film[0].toUpperCase());document.querySelectorAll('.film-dial .dial-count').forEach(node=>node.textContent=`${String(filterIndex+1).padStart(2,'0')} / 10`);document.querySelectorAll('.lens-dial').forEach(dial=>dial.setAttribute('aria-valuenow',String(lensIndex+1)));document.querySelectorAll('.film-dial').forEach(dial=>dial.setAttribute('aria-valuenow',String(filterIndex+1)));document.querySelectorAll('.lens-dial .dial-orbit span').forEach((mark,i)=>{mark.textContent=lensEffects[(lensIndex+i)%lensEffects.length].name;mark.classList.toggle('current',i===0)});document.querySelectorAll('.film-dial .dial-orbit span').forEach((mark,i)=>{mark.textContent=filters[(filterIndex+i)%filters.length][0];mark.classList.toggle('current',i===0)});}
+function markExperienceDial(dial, index, count) {
+  const previous = Number(dial.dataset.effectIndex || 0);
+  const forward = (index - previous + count) % count;
+  const step = forward > count / 2 ? forward - count : forward;
+  const position = Number(dial.dataset.effectPosition || 0) + step;
+  dial.dataset.effectIndex = String(index);
+  dial.dataset.effectPosition = String(position);
+  dial.setAttribute('aria-valuenow', String(index + 1));
+  dial.style.setProperty('--dial-angle', `${-90 + 360 * position / count}deg`);
+}
+function updateFilterTest(){if(!filterTestStage||!filterTestPhoto)return;const lens=lensEffects[lensIndex],film=filters[filterIndex],combined=[lens.filter,film[2]].filter(value=>value&&value!=='none').join(' ')||'none';if(lastTestLens>=0&&lastTestLens!==lensIndex)document.querySelectorAll('.lens-dial').forEach(dial=>{dial.classList.add('changing');setTimeout(()=>dial.classList.remove('changing'),360)});if(lastTestFilm>=0&&lastTestFilm!==filterIndex)document.querySelectorAll('.film-dial').forEach(dial=>{dial.classList.add('changing');setTimeout(()=>dial.classList.remove('changing'),360)});lastTestLens=lensIndex;lastTestFilm=filterIndex;filterTestStage.dataset.lensEffect=lens.key;filterTestStage.dataset.filmEffect=film[0].toLowerCase().replace(/[^a-z]+/g,'-');filterTestPhoto.style.filter=combined;filterTestPhoto.style.transform=lens.key==='mirror'?'scaleX(-1)':lens.key==='fisheye'?'scale(1.18)':'scale(1)';filterTestLensOverlay.dataset.effect=lens.key;filterTestHalfFrame.dataset.effect=lens.key;document.querySelectorAll('.lens-dial .dial-name').forEach(node=>node.textContent=lens.name.toUpperCase());document.querySelectorAll('.lens-dial .dial-count').forEach(node=>node.textContent=`${String(lensIndex+1).padStart(2,'0')} / 10`);document.querySelectorAll('.film-dial .dial-name').forEach(node=>node.textContent=film[0].toUpperCase());document.querySelectorAll('.film-dial .dial-count').forEach(node=>node.textContent=`${String(filterIndex+1).padStart(2,'0')} / 10`);document.querySelectorAll('.lens-dial').forEach(dial=>markExperienceDial(dial,lensIndex,lensEffects.length));document.querySelectorAll('.film-dial').forEach(dial=>markExperienceDial(dial,filterIndex,filters.length));}
 function animateFrontLens(direction=1){if(!frontLensRotor||!screenVisible||matchMedia('(prefers-reduced-motion: reduce)').matches)return;frontLensAngle+=direction*132;frontLensRotor.style.transform=`rotate(${frontLensAngle}deg)`;}
-function setFilter(n){filterIndex=(n+filters.length)%filters.length;const f=filters[filterIndex];document.querySelector('#filter-number').textContent=`FILM EFFECT ${String(filterIndex+1).padStart(2,'0')}`;document.querySelector('#filter-name').textContent=f[0].toUpperCase();document.querySelector('#filter-desc').textContent=f[1];document.querySelectorAll('.filter-dots button').forEach((b,i)=>b.classList.toggle('chosen',i===filterIndex));refreshLcdHud(false,true);updateLiveEffects();updateFilterTest();}
-function setLensEffect(n){const previous=lensIndex;lensIndex=(n+lensEffects.length)%lensEffects.length;const delta=(lensIndex-previous+lensEffects.length)%lensEffects.length,direction=delta>lensEffects.length/2?-1:1;document.querySelector('#lens-effect-name').textContent=lensEffects[lensIndex].name.toUpperCase();document.querySelectorAll('.lens-effect-dots button').forEach((b,i)=>b.classList.toggle('chosen',i===lensIndex));refreshLcdHud(true,false);updateLiveEffects();updateFilterTest();if(previous!==lensIndex)animateFrontLens(direction);}
+function setFilter(n){filterIndex=(n+filters.length)%filters.length;const f=filters[filterIndex];syncCameraDial('film',filterIndex);document.querySelector('#filter-number').textContent=`FILM EFFECT ${String(filterIndex+1).padStart(2,'0')}`;document.querySelector('#filter-name').textContent=f[0].toUpperCase();document.querySelector('#filter-desc').textContent=f[1];document.querySelectorAll('.filter-dots button').forEach((b,i)=>b.classList.toggle('chosen',i===filterIndex));refreshLcdHud(false,true);updateLiveEffects();updateFilterTest();}
+function setLensEffect(n){const previous=lensIndex;lensIndex=(n+lensEffects.length)%lensEffects.length;syncCameraDial('lens',lensIndex);const delta=(lensIndex-previous+lensEffects.length)%lensEffects.length,direction=delta>lensEffects.length/2?-1:1;document.querySelector('#lens-effect-name').textContent=lensEffects[lensIndex].name.toUpperCase();document.querySelectorAll('.lens-effect-dots button').forEach((b,i)=>b.classList.toggle('chosen',i===lensIndex));refreshLcdHud(true,false);updateLiveEffects();updateFilterTest();if(previous!==lensIndex)animateFrontLens(direction);}
 function stepFilterDial(kind,direction){if(kind==='lens')setLensEffect(lensIndex+direction);else setFilter(filterIndex+direction);}
-function updateDialPointer(dial,angle){const degrees=angle*180/Math.PI,x=50+Math.cos(angle)*43,y=50+Math.sin(angle)*43;dial.style.setProperty('--pointer-angle',`${degrees}deg`);dial.style.setProperty('--pointer-x',`${x}%`);dial.style.setProperty('--pointer-y',`${y}%`)}
+
+const cameraDials = new Map();
+
+function syncCameraDial(kind, index) {
+  const dial = cameraDials.get(kind);
+  if (!dial) return;
+  const count = dial.names.length;
+  const forward = (index - dial.index + count) % count;
+  dial.position += forward > count / 2 ? forward - count : forward;
+  dial.index = index;
+  dial.node.style.setProperty('--orbit-angle', `${-dial.position * dial.stepDegrees}deg`);
+  dial.node.setAttribute('aria-valuenow', index + 1);
+  dial.node.setAttribute('aria-valuetext', dial.names[index]);
+  const countLabels = dial.labels.length;
+  const selected = ((dial.position % countLabels) + countLabels) % countLabels;
+  dial.labels.forEach((label, i) => {
+    const offset = (i - selected + countLabels) % countLabels;
+    label.classList.toggle('selected', offset === 0);
+    label.hidden = offset > 3 && offset < countLabels - 3;
+  });
+}
+
+document.querySelectorAll('.camera-effect-dial').forEach(node => {
+  const kind = node.dataset.kind;
+  const stepDegrees = kind === 'film' ? 12 : 18;
+  const names = kind === 'film' ? filters.map(film => film[0]) : lensEffects.map(lens => lens.name);
+  const orbit = node.querySelector('.camera-dial-orbit');
+  const labels = Array.from({length: 360 / stepDegrees}, (_, step) => {
+    const label = document.createElement('span');
+    const index = step % names.length;
+    label.textContent = names[index];
+    label.dataset.effectIndex = index;
+    label.style.setProperty('--label-angle', `${step * stepDegrees}deg`);
+    orbit.append(label);
+    return label;
+  });
+  const dial = {node, names, labels, stepDegrees, index: 0, position: 0};
+  cameraDials.set(kind, dial);
+  syncCameraDial(kind, 0);
+
+  let drag;
+  node.addEventListener('pointerdown', event => {
+    if (event.button !== 0 || drag) return;
+    node.focus({preventScroll:true});
+    drag = {id:event.pointerId, x:event.clientX, y:event.clientY,
+      angle:pointerDialAngle(event,node), travel:0, moved:false,
+      label:event.target.closest('[data-effect-index]')};
+    node.setPointerCapture(event.pointerId);
+    node.classList.add('dragging');
+  });
+  node.addEventListener('pointermove', event => {
+    if (drag?.id !== event.pointerId) return;
+    if (!drag.moved && Math.hypot(event.clientX-drag.x,event.clientY-drag.y) < 5) return;
+    drag.moved = true;
+    const angle = pointerDialAngle(event,node);
+    const delta = angle - drag.angle;
+    drag.angle = angle;
+    drag.travel += Math.atan2(Math.sin(delta),Math.cos(delta)) * 180 / Math.PI;
+    const steps = Math.trunc(drag.travel / stepDegrees);
+    if (!steps) return;
+    drag.travel -= steps * stepDegrees;
+    stepFilterDial(kind,-steps % names.length);
+  });
+  function release(event) {
+    if (drag?.id !== event.pointerId) return;
+    const {label,moved} = drag;
+    drag = null;
+    node.classList.remove('dragging');
+    if (event.type !== 'pointerup' || moved) return;
+    stepFilterDial(kind,label ? Number(label.dataset.effectIndex)-dial.index : 1);
+  }
+  for (const name of ['pointerup','pointercancel','lostpointercapture']) node.addEventListener(name,release);
+  node.addEventListener('keydown', event => {
+    const directions = {ArrowUp:1,ArrowRight:1,ArrowDown:-1,ArrowLeft:-1};
+    if (!Object.hasOwn(directions,event.key)) return;
+    event.preventDefault();
+    stepFilterDial(kind,directions[event.key]);
+  });
+});
+
+let cameraHandSwipe = null;
+function updateCameraHandSwipe(kind, x, now) {
+  if (!kind) {
+    cameraHandSwipe = null;
+    return;
+  }
+  if (cameraHandSwipe?.kind !== kind) {
+    cameraHandSwipe = {kind,x,lastStep:now};
+    return;
+  }
+  const delta = x - cameraHandSwipe.x;
+  if (Math.abs(delta) < .095 || now - cameraHandSwipe.lastStep < 240) return;
+  cameraHandSwipe.x = x;
+  cameraHandSwipe.lastStep = now;
+  stepFilterDial(kind,-Math.sign(delta));
+  const name = kind === 'film' ? filters[filterIndex][0] : lensEffects[lensIndex].name;
+  cameraStatus.textContent = `${kind === 'film' ? '필름' : '렌즈'} 효과 · ${name}`;
+}
+
 function pointerDialAngle(event,dial){const rect=dial.getBoundingClientRect();return Math.atan2(event.clientY-(rect.top+rect.height/2),event.clientX-(rect.left+rect.width/2))}
-document.querySelectorAll('.effect-dial').forEach(dial=>{dial.addEventListener('pointerdown',event=>{event.preventDefault();const angle=pointerDialAngle(event,dial);filterDialDrag={id:event.pointerId,kind:dial.dataset.kind,dial,lastAngle:angle,travel:0};updateDialPointer(dial,angle);dial.setPointerCapture(event.pointerId);dial.classList.add('dragging')});dial.addEventListener('pointermove',event=>{if(!filterDialDrag||filterDialDrag.id!==event.pointerId)return;const angle=pointerDialAngle(event,dial);updateDialPointer(dial,angle);let delta=angle-filterDialDrag.lastAngle;if(delta>Math.PI)delta-=Math.PI*2;if(delta< -Math.PI)delta+=Math.PI*2;filterDialDrag.lastAngle=angle;filterDialDrag.travel+=delta;const stepSize=Math.PI*2/(filterDialDrag.kind==='lens'?lensEffects.length:filters.length);while(Math.abs(filterDialDrag.travel)>=stepSize){const direction=Math.sign(filterDialDrag.travel);stepFilterDial(filterDialDrag.kind,direction);filterDialDrag.travel-=direction*stepSize;}});const release=event=>{if(!filterDialDrag||filterDialDrag.id!==event.pointerId)return;filterDialDrag=null;dial.classList.remove('dragging')};dial.addEventListener('pointerup',release);dial.addEventListener('pointercancel',release);dial.addEventListener('keydown',event=>{if(event.key==='ArrowUp'||event.key==='ArrowRight'||event.key==='ArrowDown'||event.key==='ArrowLeft'){event.preventDefault();stepFilterDial(dial.dataset.kind,event.key==='ArrowUp'||event.key==='ArrowRight'?1:-1)}})});
+document.querySelectorAll('.effect-dial').forEach(dial=>{dial.addEventListener('pointerdown',event=>{event.preventDefault();const angle=pointerDialAngle(event,dial);filterDialDrag={id:event.pointerId,kind:dial.dataset.kind,dial,lastAngle:angle,travel:0};dial.setPointerCapture(event.pointerId);dial.classList.add('dragging')});dial.addEventListener('pointermove',event=>{if(!filterDialDrag||filterDialDrag.id!==event.pointerId)return;const angle=pointerDialAngle(event,dial);let delta=angle-filterDialDrag.lastAngle;if(delta>Math.PI)delta-=Math.PI*2;if(delta< -Math.PI)delta+=Math.PI*2;filterDialDrag.lastAngle=angle;filterDialDrag.travel+=delta;const stepSize=Math.PI*2/(filterDialDrag.kind==='lens'?lensEffects.length:filters.length);while(Math.abs(filterDialDrag.travel)>=stepSize){const direction=Math.sign(filterDialDrag.travel);stepFilterDial(filterDialDrag.kind,direction);filterDialDrag.travel-=direction*stepSize;}});const release=event=>{if(!filterDialDrag||filterDialDrag.id!==event.pointerId)return;filterDialDrag=null;dial.classList.remove('dragging')};dial.addEventListener('pointerup',release);dial.addEventListener('pointercancel',release);dial.addEventListener('lostpointercapture',release);dial.addEventListener('keydown',event=>{if(event.key==='ArrowUp'||event.key==='ArrowRight'||event.key==='ArrowDown'||event.key==='ArrowLeft'){event.preventDefault();stepFilterDial(dial.dataset.kind,event.key==='ArrowUp'||event.key==='ArrowRight'?1:-1)}})});
 updateFilterTest();
 document.querySelectorAll('.filter-dots button').forEach((b,i)=>b.onclick=()=>setFilter(i));document.querySelectorAll('.lens-effect-dots button').forEach((b,i)=>b.onclick=()=>setLensEffect(i));document.querySelectorAll('.lcd-controls button').forEach((b,i)=>b.onclick=()=>setFilter(filterIndex+(i===0?-1:1)));document.querySelector('#lens-plus-hit')?.addEventListener('click',()=>setLensEffect(lensIndex+1));
 
@@ -63,7 +177,7 @@ const backgroundVideo=document.querySelector('#camera-background');
 const screenSection=document.querySelector('#screen');
 let cameraStream=null,screenVisible=false,filterTestVisible=false;
 function stopCamera(updateStatus=true){
- gestureLoop=false;lastV=false;vStartAt=0;fistLastAngle=null;fistRotationAccum=0;waveSide=0;waveChanges=0;waveStartedAt=0;if(countdownTimer){clearInterval(countdownTimer);countdownTimer=null;}if(captureResetTimer){clearTimeout(captureResetTimer);captureResetTimer=null;}countdown.textContent='';
+ gestureLoop=false;lastV=false;vStartAt=null;cameraHandSwipe=null;fistLastAngle=null;fistRotationAccum=0;waveSide=0;waveChanges=0;waveStartedAt=0;if(countdownTimer){clearInterval(countdownTimer);countdownTimer=null;}if(captureResetTimer){clearTimeout(captureResetTimer);captureResetTimer=null;}countdown.textContent='';gestureBusy=false;
  if(halfFrameRaf)cancelAnimationFrame(halfFrameRaf);halfFrameRaf=0;
  if(cameraStream){cameraStream.getTracks().forEach(track=>track.stop());cameraStream=null;}
  backgroundVideo.srcObject=null;lcdLive.srcObject=null;halfFrameLive=removeEffectVideo(halfFrameLive);doubleExposureLive=removeEffectVideo(doubleExposureLive);screenSection.classList.remove('camera-active');
@@ -84,7 +198,7 @@ async function startCamera(){
  }
 }
 const lcdCaptured=document.querySelector('#lcd-captured'),countdown=document.querySelector('#lcd-countdown');
-let handLandmarker=null,gestureLoop=false,gestureBusy=false,lastV=false,vStartAt=0,countdownTimer=null,captureResetTimer=null;
+let handLandmarker=null,gestureLoop=false,gestureBusy=false,lastV=false,vStartAt=null,countdownTimer=null,captureResetTimer=null;
 let fistLastAngle=null,fistRotationAccum=0,lastLensGestureAt=0,waveSide=0,waveChanges=0,waveStartedAt=0,waveLastChangeAt=0,lastWaveFilterAt=0;
 async function initHandTracking(){
  if(handLandmarker)return handLandmarker;
@@ -95,7 +209,7 @@ async function initHandTracking(){
  return handLandmarker;
 }
 function fingerUp(points,tip,pip){return points[tip].y<points[pip].y-.025}
-let activePrintCard=null,activePrintPage=null,activePrintGallery=null,printStartScrollY=0;
+let activePrintCard=null,activePrintGallery=null,printStartScrollY=0;
 function bindPolaroidRowDrag(row,direction){
  let drag=null;
  row.addEventListener('pointerdown',event=>{
@@ -130,17 +244,281 @@ function frameWindowStyle(theme){const [cx,cy,cw,ch]=theme.crop,[x,y,w,h]=theme.
 function setFrameStudioTheme(themeKey){const theme=frameThemes.find(item=>item.key===themeKey)||frameThemes[0];selectedFrameTheme=theme.key;if(!activeFrameStudio)return;activeFrameStudio.dataset.selectedFrame=theme.key;activeFrameStudio.querySelector('.frame-choice-name').textContent=theme.name;activeFrameStudio.querySelectorAll('.frame-carousel-card,.frame-selector-dot').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.frameTheme===theme.key)));}
 function frameCarouselCardMarkup(theme){return `<button class="frame-carousel-card" type="button" data-frame-theme="${theme.key}" aria-label="${theme.name} 프레임 선택 후 사진 꾸미기" aria-pressed="false"><span class="frame-option-preview" style="${frameWindowStyle(theme)}"><img class="frame-option-reference" src="public/images/frame-references/${theme.asset}" alt=""><span class="frame-option-photo"></span></span></button>`;}
 function applyFrameToGalleryCard(card,themeKey,imageUrl){const theme=frameThemes.find(item=>item.key===themeKey)||frameThemes[0],row=card.closest('.polaroid-gallery-row'),cards=card.dataset.row!==undefined&&row?[...row.querySelectorAll(`.gallery-polaroid[data-row="${card.dataset.row}"][data-col="${card.dataset.col}"]`)]:[card];if(!cards.includes(card))cards.push(card);for(const item of cards){item.classList.add('exact-reference-frame');item.dataset.frameTheme=theme.key;item.style.cssText=frameWindowStyle(theme);item.setAttribute('aria-label',`${theme.name} 프레임 폴라로이드 선택`);const slot=item.closest('.captured-collage-slot');if(slot)slot.style.aspectRatio=`${theme.crop[2]}/${theme.crop[3]}`;item.innerHTML=`<img class="gallery-frame-reference" src="public/images/frame-references/${theme.asset}" alt="${theme.name} 프레임"><span class="gallery-frame-photo" style="background-image:url(&quot;${imageUrl}&quot;)"></span>`;}}
-function openMarkerStudio(imageUrl,card){selectedGalleryCard=card;if(!activeMarkerStudio){activeMarkerStudio=document.createElement('section');activeMarkerStudio.className='marker-studio-page';activeMarkerStudio.setAttribute('aria-label','네임펜으로 폴라로이드 꾸미기');activeMarkerStudio.innerHTML=`<div class="marker-studio-shell"><header class="frame-studio-header"><div><p class="eyebrow">MAKE IT YOURS</p><h2>Draw Your Moment</h2><p>사진 위에 네임펜으로 직접 그려보세요.</p></div><button class="frame-studio-back" type="button" data-marker-action="back">← FRAME</button></header><div class="marker-studio-layout"><div class="marker-card-stage"><div class="marker-card-preview"></div></div><aside class="marker-tools"><span class="marker-tools-label">COLOR</span><div class="marker-colors"><button class="marker-color selected" type="button" data-pen-color="#171717" aria-label="검정 네임펜"></button><button class="marker-color" type="button" data-pen-color="#ff7e83" aria-label="코랄 네임펜"></button><button class="marker-color" type="button" data-pen-color="#ffffff" aria-label="흰색 네임펜"></button><button class="marker-color" type="button" data-pen-color="#72efd0" aria-label="민트 네임펜"></button><button class="marker-color" type="button" data-pen-color="#ffff69" aria-label="노랑 네임펜"></button><input class="marker-color-picker" type="color" value="#171717" aria-label="네임펜 색 선택"></div><label class="marker-size-label" for="marker-size">WIDTH <input id="marker-size" type="range" min="2" max="16" value="5"></label><div class="marker-actions"><button type="button" data-marker-action="undo">Undo</button><button type="button" data-marker-action="clear">Clear</button></div><button class="frame-apply-button marker-finish-button" type="button" data-marker-action="print">Print Your Moment <span>→</span></button></aside></div></div>`;
- activeMarkerStudio.addEventListener('click',event=>{const colorButton=event.target.closest('[data-pen-color]');if(colorButton){activeMarkerStudio.dataset.penColor=colorButton.dataset.penColor;activeMarkerStudio.querySelectorAll('.marker-color').forEach(button=>button.classList.toggle('selected',button===colorButton));activeMarkerStudio.querySelector('.marker-color-picker').value=colorButton.dataset.penColor;return;}const action=event.target.closest('[data-marker-action]')?.dataset.markerAction;if(action==='back'){activeMarkerStudio.classList.remove('open');openFrameStudio(activeMarkerStudio.dataset.photoUrl,selectedGalleryCard);return;}if(action==='undo'){const canvas=activeMarkerStudio._canvas,ctx=canvas?.getContext('2d'),snapshot=markerHistory.pop();if(canvas&&ctx&&snapshot)ctx.putImageData(snapshot,0,0);return;}if(action==='clear'){const canvas=activeMarkerStudio._canvas,ctx=canvas?.getContext('2d');if(ctx){ctx.save();ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,canvas.width,canvas.height);ctx.restore();}markerHistory=[];return;}});
- activeMarkerStudio.querySelector('.marker-color-picker').addEventListener('input',event=>{activeMarkerStudio.dataset.penColor=event.target.value;activeMarkerStudio.querySelectorAll('.marker-color').forEach(button=>button.classList.remove('selected'));});
- const canvas=document.createElement('canvas');canvas.className='marker-drawing-canvas';canvas.setAttribute('aria-label','사진에 네임펜으로 그리는 영역');let drawing=false,lastPoint=null;const point=event=>{const rect=canvas.getBoundingClientRect();return{x:event.clientX-rect.left,y:event.clientY-rect.top};};canvas.addEventListener('pointerdown',event=>{event.preventDefault();const ctx=canvas.getContext('2d');markerHistory.push(ctx.getImageData(0,0,canvas.width,canvas.height));if(markerHistory.length>20)markerHistory.shift();drawing=true;lastPoint=point(event);canvas.setPointerCapture(event.pointerId);ctx.beginPath();ctx.moveTo(lastPoint.x,lastPoint.y);ctx.lineCap='round';ctx.lineJoin='round';ctx.strokeStyle=activeMarkerStudio.dataset.penColor||'#171717';ctx.lineWidth=Number(activeMarkerStudio.querySelector('#marker-size').value)||5;ctx.lineTo(lastPoint.x+.01,lastPoint.y+.01);ctx.stroke();});canvas.addEventListener('pointermove',event=>{if(!drawing)return;const ctx=canvas.getContext('2d'),next=point(event);ctx.beginPath();ctx.moveTo(lastPoint.x,lastPoint.y);ctx.lineTo(next.x,next.y);ctx.lineCap='round';ctx.lineJoin='round';ctx.strokeStyle=activeMarkerStudio.dataset.penColor||'#171717';ctx.lineWidth=Number(activeMarkerStudio.querySelector('#marker-size').value)||5;ctx.stroke();lastPoint=next;});const stopDrawing=()=>{drawing=false;lastPoint=null;};canvas.addEventListener('pointerup',stopDrawing);canvas.addEventListener('pointercancel',stopDrawing);activeMarkerStudio._canvas=canvas;activeMarkerStudio.querySelector('.marker-finish-button').addEventListener('click',event=>{event.preventDefault();event.stopPropagation();finishPolaroidDecoration();});}
- if(activeFrameStudio?.parentElement)activeFrameStudio.after(activeMarkerStudio);else if(activePrintGallery?.parentElement)activePrintGallery.after(activeMarkerStudio);activeMarkerStudio.dataset.photoUrl=imageUrl;const preview=activeMarkerStudio.querySelector('.marker-card-preview');preview.replaceChildren();const art=card.cloneNode(true);art.classList.remove('gallery-captured','gallery-in-place','collage-polaroid','is-laying');art.classList.add('marker-preview-polaroid');art.removeAttribute('role');art.removeAttribute('tabindex');art.removeAttribute('data-captured');art.style.removeProperty('transform');art.style.removeProperty('transition');art.style.removeProperty('width');art.style.removeProperty('height');preview.append(art);const oldDrawing=card.querySelector('.gallery-frame-drawing');if(oldDrawing){const img=oldDrawing.cloneNode(true);img.classList.remove('gallery-frame-drawing');img.classList.add('marker-existing-drawing');preview.append(img);}const canvas=activeMarkerStudio._canvas;preview.append(canvas);markerHistory=[];activeMarkerStudio.dataset.penColor='#171717';activeMarkerStudio.querySelectorAll('.marker-color').forEach((button,index)=>button.classList.toggle('selected',index===0));requestAnimationFrame(()=>{const rect=art.getBoundingClientRect(),dpr=window.devicePixelRatio||1;canvas.width=Math.max(1,Math.round(rect.width*dpr));canvas.height=Math.max(1,Math.round(rect.height*dpr));canvas.style.width=`${rect.width}px`;canvas.style.height=`${rect.height}px`;const ctx=canvas.getContext('2d');ctx.setTransform(dpr,0,0,dpr,0,0);const existing=preview.querySelector('.marker-existing-drawing');if(existing?.complete)ctx.drawImage(existing,0,0,rect.width,rect.height);activeMarkerStudio.classList.add('open');});}
-function finishPolaroidDecoration(){if(!selectedGalleryCard)return;const canvas=activeMarkerStudio?._canvas;if(canvas){const drawing=document.createElement('img');drawing.className='gallery-frame-drawing';drawing.src=canvas.toDataURL('image/png');drawing.alt='네임펜으로 꾸민 폴라로이드';selectedGalleryCard.querySelector('.gallery-frame-drawing')?.remove();selectedGalleryCard.append(drawing);}const photoUrl=activeMarkerStudio.dataset.photoUrl,theme=frameThemes.find(item=>item.key===selectedGalleryCard.dataset.frameTheme)||frameThemes[0];activeMarkerStudio.classList.remove('open');if(finalPolaroidPage)finalPolaroidPage.remove();finalPolaroidPage=document.createElement('section');finalPolaroidPage.className='final-polaroid-page';finalPolaroidPage.setAttribute('aria-label','카메라에서 완성된 폴라로이드가 나오는 장면');finalPolaroidPage.innerHTML='<div class="final-polaroid-stage"><div class="final-hero-copy"><p class="final-hero-overline">Instax</p><h2>MINI Evo</h2><p>See how you see the world</p></div><div class="final-camera"><img class="final-camera-body" src="public/images/mini-evo-back-cutout.png" alt="instax mini Evo 뒷면"><div class="final-lcd-photo"></div></div><div class="final-print-slot"></div></div>';
- finalPolaroidPage.dataset.photoUrl=photoUrl;finalPolaroidPage.dataset.frameTheme=theme.key;const lcd=finalPolaroidPage.querySelector('.final-lcd-photo');lcd.style.backgroundImage=`url("${photoUrl}")`;const print=selectedGalleryCard.cloneNode(true);print.className='final-polaroid-card gallery-polaroid exact-reference-frame';print.removeAttribute('role');print.removeAttribute('tabindex');print.removeAttribute('data-captured');print.removeAttribute('aria-label');print.style.removeProperty('transform');print.style.removeProperty('transition');print.style.removeProperty('width');print.style.removeProperty('height');finalPolaroidPage.querySelector('.final-print-slot').append(print);document.body.append(finalPolaroidPage);let downloaded=false;const downloadPolaroid=async()=>{if(downloaded)return;downloaded=true;try{const reference=new Image(),photo=new Image(),drawingImage=new Image();reference.src=`public/images/frame-references/${theme.asset}`;photo.src=photoUrl;const drawn=print.querySelector('.gallery-frame-drawing');if(drawn)drawingImage.src=drawn.src;await Promise.all([reference.decode(),photo.decode(),...(drawn?[drawingImage.decode()]:[])]);const [cw,ch]=theme.crop,[outW,outH]=[reference.naturalWidth,Math.round(reference.naturalWidth*ch/cw)];const exportCanvas=document.createElement('canvas');exportCanvas.width=outW;exportCanvas.height=outH;const ctx=exportCanvas.getContext('2d');ctx.drawImage(reference,0,0,outW,outH);const x=parseFloat(print.style.getPropertyValue('--photo-left'))/100*outW,y=parseFloat(print.style.getPropertyValue('--photo-top'))/100*outH,w=parseFloat(print.style.getPropertyValue('--photo-width'))/100*outW,h=parseFloat(print.style.getPropertyValue('--photo-height'))/100*outH;const scale=Math.max(w/photo.width,h/photo.height),sw=w/scale,sh=h/scale;ctx.drawImage(photo,(photo.width-sw)/2,(photo.height-sh)/2,sw,sh,x,y,w,h);if(drawn)ctx.drawImage(drawingImage,0,0,outW,outH);exportCanvas.toBlob(blob=>{if(!blob)return;const link=document.createElement('a');link.href=URL.createObjectURL(blob);link.download=`my-instax-moment-${Date.now()}.png`;document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(link.href),1000);},'image/png');}catch(error){downloaded=false;console.error('Polaroid download failed',error);}};const reveal=()=>{if(!finalPolaroidPage?.isConnected)return;const rect=finalPolaroidPage.getBoundingClientRect(),range=Math.max(1,finalPolaroidPage.offsetHeight-innerHeight),progress=Math.max(0,Math.min(1,-rect.top/range));finalPolaroidPage.style.setProperty('--reveal-progress',String(progress));finalPolaroidPage.style.setProperty('--reveal-y',`${-progress*innerHeight*.2}px`);finalPolaroidPage.style.setProperty('--reveal-clip',`${(1-progress)*100}%`);finalPolaroidPage.style.setProperty('--camera-drop',`${progress*innerHeight*1.25}px`);finalPolaroidPage.style.setProperty('--copy-shift',`${progress*innerHeight*.14}px`);if(progress>=.995)downloadPolaroid();};finalPolaroidPage._reveal= reveal;window.addEventListener('scroll',reveal,{passive:true});window.addEventListener('resize',reveal);requestAnimationFrame(()=>{finalPolaroidPage.classList.add('open');setTimeout(()=>window.scrollTo({top:Math.max(0,finalPolaroidPage.getBoundingClientRect().top+window.scrollY),behavior:'smooth'}),180);setTimeout(reveal,500);});}
-function openFrameStudio(imageUrl,card){selectedGalleryCard=card;if(!activeFrameStudio){activeFrameStudio=document.createElement('section');activeFrameStudio.className='frame-studio-page';activeFrameStudio.setAttribute('aria-label','폴라로이드 프레임 선택');const frameCards=frameThemes.map(frameCarouselCardMarkup).join('');activeFrameStudio.innerHTML=`<div class="frame-studio-shell"><header class="frame-studio-header"><div><p class="eyebrow">FRAME COLLECTION</p><h2>Pick Your Moment</h2><p>Choose a frame, then make it yours.</p></div><button class="frame-studio-back" type="button" data-studio-action="back" aria-label="사진 모음으로 돌아가기">←</button></header><div class="frame-carousel-window"><div class="frame-carousel-track">${frameCards}${frameCards}</div></div><p class="frame-choice-name">White</p><div class="frame-selector-dots" aria-label="프레임 선택점">${frameThemes.map(theme=>`<button class="frame-selector-dot" type="button" data-frame-theme="${theme.key}" aria-label="${theme.name} 프레임" aria-pressed="false"></button>`).join('')}</div><p class="frame-picker-hint">Hover to lift · Select a frame to draw</p></div>`;activeFrameStudio.addEventListener('click',event=>{const cardButton=event.target.closest('.frame-carousel-card');if(cardButton&&selectedGalleryCard){setFrameStudioTheme(cardButton.dataset.frameTheme);applyFrameToGalleryCard(selectedGalleryCard,selectedFrameTheme,activeFrameStudio.dataset.photoUrl);activeFrameStudio.classList.remove('open');openMarkerStudio(activeFrameStudio.dataset.photoUrl,selectedGalleryCard);return;}const dot=event.target.closest('.frame-selector-dot');if(dot){if(activeFrameStudio._skipDotClick){activeFrameStudio._skipDotClick=false;return;}setFrameStudioTheme(dot.dataset.frameTheme);return;}if(event.target.closest('[data-studio-action="back"]'))activeFrameStudio.classList.remove('open');});const dots=activeFrameStudio.querySelector('.frame-selector-dots');let dotDrag=null;dots.addEventListener('pointerdown',event=>{dotDrag={id:event.pointerId,x:event.clientX,index:Math.max(0,frameThemes.findIndex(theme=>theme.key===selectedFrameTheme)),moved:false};dots.setPointerCapture(event.pointerId)});dots.addEventListener('pointermove',event=>{if(!dotDrag||event.pointerId!==dotDrag.id)return;const delta=event.clientX-dotDrag.x,steps=Math.round(-delta/22);if(Math.abs(delta)>8)dotDrag.moved=true;const index=(dotDrag.index+steps%frameThemes.length+frameThemes.length)%frameThemes.length;setFrameStudioTheme(frameThemes[index].key)});const endDotDrag=event=>{if(!dotDrag||event.pointerId!==dotDrag.id)return;if(dotDrag.moved){activeFrameStudio._skipDotClick=true;setTimeout(()=>{if(activeFrameStudio)activeFrameStudio._skipDotClick=false},0)}dotDrag=null};dots.addEventListener('pointerup',endDotDrag);dots.addEventListener('pointercancel',endDotDrag);}
- if(activePrintGallery&&activeFrameStudio.parentElement!==activePrintGallery.parentElement)activePrintGallery.after(activeFrameStudio);else if(activePrintGallery&&activeFrameStudio.previousElementSibling!==activePrintGallery)activePrintGallery.after(activeFrameStudio);activeFrameStudio.dataset.photoUrl=imageUrl;activeFrameStudio.style.setProperty('--frame-photo',`url("${imageUrl}")`);setFrameStudioTheme(card.dataset.frameTheme||'white');requestAnimationFrame(()=>activeFrameStudio.classList.add('open'));}
+function bindMarkerControls(studio) {
+  const palette = studio.querySelector('.marker-palette');
+  const area = studio.querySelector('.marker-palette-area');
+  const hue = studio.querySelector('.marker-palette-hue');
+  const opacity = studio.querySelector('.marker-palette-opacity');
+  const swatches = [...studio.querySelectorAll('[data-pen-color]')];
+  let saturation = 0;
+  let brightness = 9;
+
+  function renderColor(swatch = null) {
+    const h = Number(hue.value);
+    const s = saturation / 100;
+    const v = brightness / 100;
+    const channel = offset => {
+      const phase = (offset + h / 60) % 6;
+      return Math.round(255 * v * (1 - s * Math.max(0, Math.min(phase, 4 - phase, 1))));
+    };
+    const rgb = `${channel(5)}, ${channel(3)}, ${channel(1)}`;
+    studio.dataset.penColor = `rgba(${rgb}, ${Number(opacity.value) / 100})`;
+    palette.style.setProperty('--marker-hue', `hsl(${h} 100% 50%)`);
+    palette.style.setProperty('--marker-solid', `rgb(${rgb})`);
+    palette.style.setProperty('--marker-saturation', `${saturation}%`);
+    palette.style.setProperty('--marker-darkness', `${100 - brightness}%`);
+    area.setAttribute('aria-valuenow', String(Math.round(brightness)));
+    area.setAttribute('aria-valuetext', `채도 ${Math.round(saturation)}%, 명도 ${Math.round(brightness)}%`);
+    swatches.forEach(button => button.classList.toggle('selected', button === swatch));
+  }
+
+  function selectPreset(swatch) {
+    const hex = swatch.dataset.penColor.slice(1);
+    const [r, g, b] = hex.match(/../g).map(value => parseInt(value, 16) / 255);
+    const max = Math.max(r, g, b);
+    const delta = max - Math.min(r, g, b);
+    let h = 0;
+    if (delta) h = max === r ? (g - b) / delta : max === g ? (b - r) / delta + 2 : (r - g) / delta + 4;
+    hue.value = Math.round((h * 60 + 360) % 360);
+    opacity.value = 100;
+    saturation = max ? delta / max * 100 : 0;
+    brightness = max * 100;
+    renderColor(swatch);
+  }
+
+  swatches.forEach(button => button.addEventListener('click', () => selectPreset(button)));
+  [hue, opacity].forEach(input => input.addEventListener('input', () => renderColor()));
+  const clamp = number => Math.min(100, Math.max(0, number));
+  function pickAt(event) {
+    const rect = area.getBoundingClientRect();
+    saturation = clamp(100 * (event.clientX - rect.left) / rect.width);
+    brightness = clamp(100 - 100 * (event.clientY - rect.top) / rect.height);
+    renderColor();
+  }
+  area.addEventListener('pointerdown', event => {
+    if (event.button !== 0) return;
+    area.setPointerCapture(event.pointerId);
+    pickAt(event);
+  });
+  area.addEventListener('pointermove', event => {
+    if (area.hasPointerCapture(event.pointerId)) pickAt(event);
+  });
+  area.addEventListener('keydown', event => {
+    const step = event.shiftKey ? 10 : 2;
+    const axes = {ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, step], ArrowDown: [0, -step]};
+    if (!Object.hasOwn(axes, event.key)) return;
+    event.preventDefault();
+    const [x, y] = axes[event.key];
+    saturation = clamp(saturation + x);
+    brightness = clamp(brightness + y);
+    renderColor();
+  });
+  studio._resetPalette = () => {
+    palette.open = false;
+    selectPreset(swatches[0]);
+  };
+
+  studio.querySelector('[data-marker-action="undo"]').addEventListener('click', () => {
+    studio._endStroke();
+    const snapshot = markerHistory.pop();
+    if (snapshot) studio._canvas.getContext('2d').putImageData(snapshot, 0, 0);
+  });
+  studio.querySelector('[data-marker-action="clear"]').addEventListener('click', () => {
+    studio._endStroke();
+    const canvas = studio._canvas;
+    const context = canvas.getContext('2d');
+    context.save();
+    context.resetTransform();
+    context.clearRect(0, 0, canvas.width, canvas.height);
+    context.restore();
+    markerHistory.length = 0;
+  });
+  studio.querySelector('[data-marker-action="back"]').addEventListener('click', () => {
+    openFrameStudio(studio.dataset.photoUrl, selectedGalleryCard);
+    studio.classList.remove('open');
+  });
+}
+
+function openMarkerStudio(imageUrl,card){selectedGalleryCard=card;if(!activeMarkerStudio){activeMarkerStudio=document.createElement('section');activeMarkerStudio.className='marker-studio-page';activeMarkerStudio.setAttribute('aria-label','네임펜으로 폴라로이드 꾸미기');activeMarkerStudio.innerHTML=`<div class="marker-studio-shell"><header class="frame-studio-header"><div><p class="eyebrow">MAKE IT YOURS</p><h2>Draw Your Moment</h2><p>사진 위에 네임펜으로 직접 그려보세요.</p></div><button class="frame-studio-back" type="button" data-marker-action="back">← FRAME</button></header><div class="marker-studio-layout"><div class="marker-card-stage"><div class="marker-card-preview"></div></div><aside class="marker-tools"><span class="marker-tools-label">COLOR</span><div class="marker-colors"><button class="marker-color selected" type="button" data-pen-color="#171717" aria-label="검정 네임펜"></button><button class="marker-color" type="button" data-pen-color="#ff7e83" aria-label="코랄 네임펜"></button><button class="marker-color" type="button" data-pen-color="#ffffff" aria-label="흰색 네임펜"></button><button class="marker-color" type="button" data-pen-color="#72efd0" aria-label="민트 네임펜"></button><button class="marker-color" type="button" data-pen-color="#ffff69" aria-label="노랑 네임펜"></button><details class="marker-palette"><summary aria-label="색상환 열기"><img src="public/images/marker-color-wheel.jpg" alt=""></summary><div class="marker-palette-panel"><div class="marker-palette-area" role="slider" tabindex="0" aria-label="채도와 명도. 좌우 방향키로 채도, 상하 방향키로 명도 조절" aria-valuemin="0" aria-valuemax="100"><span aria-hidden="true"></span></div><input class="marker-palette-hue" type="range" min="0" max="359" value="0" aria-label="색상"><input class="marker-palette-opacity" type="range" min="0" max="100" value="100" aria-label="불투명도"></div></details></div><label class="marker-size-label" for="marker-size">WIDTH <input id="marker-size" type="range" min="2" max="16" value="5"></label><div class="marker-actions"><button type="button" data-marker-action="undo">Undo</button><button type="button" data-marker-action="clear">Clear</button></div><button class="frame-apply-button marker-finish-button" type="button" data-marker-action="print">Print Your Moment <span>→</span></button></aside></div></div>`;
+ bindMarkerControls(activeMarkerStudio);
+ const canvas = document.createElement('canvas');
+ canvas.className = 'marker-drawing-canvas';
+ canvas.setAttribute('aria-label', '사진에 네임펜으로 그리는 영역');
+ let stroke = null;
+ const point = event => {
+   const rect = canvas.getBoundingClientRect();
+   return [event.clientX - rect.left, event.clientY - rect.top];
+ };
+ function paintStroke() {
+   const context = canvas.getContext('2d');
+   context.putImageData(stroke.base, 0, 0);
+   const [first, ...rest] = stroke.points;
+   context.beginPath();
+   context.moveTo(...first);
+   context.lineTo(first[0] + .01, first[1] + .01);
+   rest.forEach(next => context.lineTo(...next));
+   context.lineCap = context.lineJoin = 'round';
+   context.strokeStyle = stroke.color;
+   context.lineWidth = stroke.width;
+   context.stroke();
+ }
+ canvas.addEventListener('pointerdown', event => {
+   if (stroke || event.button !== 0) return;
+   event.preventDefault();
+   const base = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height);
+   markerHistory.push(base);
+   if (markerHistory.length > 20) markerHistory.shift();
+   stroke = {id: event.pointerId, base, points: [point(event)],
+     color: activeMarkerStudio.dataset.penColor || '#171717',
+     width: Number(activeMarkerStudio.querySelector('#marker-size').value) || 5};
+   canvas.setPointerCapture(event.pointerId);
+   paintStroke();
+ });
+ canvas.addEventListener('pointermove', event => {
+   if (stroke?.id !== event.pointerId) return;
+   stroke.points.push(point(event));
+   paintStroke();
+ });
+ for (const name of ['pointerup', 'pointercancel', 'lostpointercapture']) {
+   canvas.addEventListener(name, event => {
+     if (stroke?.id === event.pointerId) stroke = null;
+   });
+ }
+ activeMarkerStudio._canvas = canvas;
+ activeMarkerStudio._endStroke = () => { stroke = null; };
+ activeMarkerStudio.querySelector('.marker-finish-button').addEventListener('click',event=>{event.preventDefault();event.stopPropagation();finishPolaroidDecoration();});}
+ if(activeFrameStudio?.parentElement)activeFrameStudio.after(activeMarkerStudio);else if(activePrintGallery?.parentElement)activePrintGallery.after(activeMarkerStudio);activeMarkerStudio.dataset.photoUrl=imageUrl;const preview=activeMarkerStudio.querySelector('.marker-card-preview');preview.replaceChildren();const art=card.cloneNode(true);art.classList.remove('gallery-captured','gallery-in-place','collage-polaroid','is-laying');art.classList.add('marker-preview-polaroid');art.removeAttribute('role');art.removeAttribute('tabindex');art.removeAttribute('data-captured');art.style.removeProperty('transform');art.style.removeProperty('transition');art.style.removeProperty('width');art.style.removeProperty('height');preview.append(art);const oldDrawing=card.querySelector('.gallery-frame-drawing');art.querySelector('.gallery-frame-drawing')?.remove();const canvas=activeMarkerStudio._canvas;preview.append(canvas);markerHistory=[];activeMarkerStudio._resetPalette();requestAnimationFrame(()=>{const rect=art.getBoundingClientRect(),dpr=window.devicePixelRatio||1;canvas.width=Math.max(1,Math.round(rect.width*dpr));canvas.height=Math.max(1,Math.round(rect.height*dpr));canvas.style.width=`${rect.width}px`;canvas.style.height=`${rect.height}px`;const ctx=canvas.getContext('2d');ctx.setTransform(dpr,0,0,dpr,0,0);if(oldDrawing?.complete&&oldDrawing.naturalWidth)ctx.drawImage(oldDrawing,0,0,rect.width,rect.height);activeMarkerStudio.classList.add('open');});}
+async function createPolaroidPng(print, theme, photoUrl) {
+  const frame = new Image();
+  const photo = new Image();
+  const drawing = print.querySelector('.gallery-frame-drawing');
+  frame.src = location.protocol === 'file:'
+    ? localFramePngs[theme.asset]
+    : `public/images/frame-references/${theme.asset}`;
+  photo.src = photoUrl;
+  await Promise.all([frame.decode(), photo.decode(), drawing?.decode()]);
+
+  const [cx, cy, cw, ch] = theme.crop;
+  const [px, py, pw, ph] = theme.photo;
+  const canvas = document.createElement('canvas');
+  canvas.width = cw * 3;
+  canvas.height = ch * 3;
+  const ctx = canvas.getContext('2d');
+  ctx.scale(3, 3);
+  ctx.fillStyle = '#f5f4ef';
+  ctx.fillRect(0, 0, cw, ch);
+
+  const scale = Math.max(pw / photo.naturalWidth, ph / photo.naturalHeight);
+  const sw = pw / scale;
+  const sh = ph / scale;
+  ctx.drawImage(photo, (photo.naturalWidth - sw) / 2, (photo.naturalHeight - sh) / 2,
+    sw, sh, px - cx, py - cy, pw, ph);
+  ctx.drawImage(frame, 0, 0, cw, ch);
+  if (drawing) ctx.drawImage(drawing, 0, 0, cw, ch);
+
+  return new Promise((resolve, reject) => {
+    canvas.toBlob(blob => {
+      if (blob) resolve(blob);
+      else reject(new Error('PNG encoding failed'));
+    }, 'image/png');
+  });
+}
+
+function removeFinalPolaroidPage() {
+  finalPolaroidPage?._dispose();
+  finalPolaroidPage?.remove();
+  finalPolaroidPage = null;
+}
+
+function finishPolaroidDecoration() {
+  if (!selectedGalleryCard) return;
+  const canvas = activeMarkerStudio._canvas;
+  if (canvas) {
+    const drawing = document.createElement('img');
+    drawing.className = 'gallery-frame-drawing';
+    drawing.src = canvas.toDataURL('image/png');
+    drawing.alt = '네임펜으로 꾸민 폴라로이드';
+    selectedGalleryCard.querySelector('.gallery-frame-drawing')?.remove();
+    selectedGalleryCard.append(drawing);
+  }
+  const photoUrl = activeMarkerStudio.dataset.photoUrl;
+  const theme = frameThemes.find(item => item.key === selectedGalleryCard.dataset.frameTheme) || frameThemes[0];
+  removeFinalPolaroidPage();
+
+  const page = document.createElement('section');
+  finalPolaroidPage = page;
+  page.className = 'final-polaroid-page';
+  page.setAttribute('aria-label', '카메라에서 완성된 폴라로이드가 나오는 장면');
+  page.innerHTML = '<div class="final-polaroid-stage"><div class="final-hero-copy"><p class="final-hero-overline">Instax</p><h2>MINI Evo</h2><p>See how you see the world</p></div><div class="final-camera"><img class="final-camera-body" src="public/images/mini-evo-back-cutout.png" alt="instax mini Evo 뒷면"><div class="final-lcd-photo"></div></div><div class="final-print-slot"></div><div class="final-download" hidden><a>PNG 다운로드</a></div><p class="final-download final-download-error" role="status" hidden>PNG를 만들지 못했습니다.</p></div>';
+  page.dataset.photoUrl = photoUrl;
+  page.dataset.frameTheme = theme.key;
+  page.querySelector('.final-lcd-photo').style.backgroundImage = `url("${photoUrl}")`;
+
+  const print = selectedGalleryCard.cloneNode(true);
+  print.className = 'final-polaroid-card gallery-polaroid exact-reference-frame';
+  for (const attribute of ['role', 'tabindex', 'data-captured', 'aria-label']) print.removeAttribute(attribute);
+  for (const property of ['transform', 'transition', 'width', 'height']) print.style.removeProperty(property);
+  page.querySelector('.final-print-slot').append(print);
+
+  const stage = page.querySelector('.final-polaroid-stage');
+  const camera = page.querySelector('.final-camera');
+  const download = page.querySelector('.final-download a');
+  const listeners = new AbortController();
+  let downloadUrl;
+  let completed = false;
+  const png = createPolaroidPng(print, theme, photoUrl).catch(error => {
+    console.error('Polaroid export failed', error);
+    return null;
+  });
+
+  function reveal() {
+    if (!page.isConnected || !page.classList.contains('open')) return;
+    const rect = page.getBoundingClientRect();
+    const viewport = document.documentElement.clientHeight;
+    const distance = Math.max(1, page.offsetHeight - viewport);
+    const scroller = document.scrollingElement;
+    const atBottom = scroller.scrollHeight - scroller.clientHeight - scroller.scrollTop <= 2;
+    const progress = atBottom ? 1 : Math.max(0, Math.min(1, -rect.top / distance));
+    const cameraTravel = Math.max(0, stage.clientHeight - camera.offsetTop + camera.offsetHeight / 2 + 16);
+    page.style.setProperty('--reveal-progress', String(progress));
+    page.style.setProperty('--reveal-y', `${-progress * innerHeight * .2}px`);
+    page.style.setProperty('--reveal-clip', `${(1 - progress) * 100}%`);
+    page.style.setProperty('--camera-drop', `${progress * cameraTravel}px`);
+
+    if (!atBottom || completed) return;
+    completed = true;
+    png.then(blob => {
+      if (!page.isConnected) return;
+      if (!blob) {
+        page.querySelector('.final-download-error').hidden = false;
+        return;
+      }
+      downloadUrl = URL.createObjectURL(blob);
+      download.href = downloadUrl;
+      download.download = `my-instax-moment-${Date.now()}.png`;
+      download.parentElement.hidden = false;
+      download.click();
+    });
+  }
+
+  const options = {passive: true, signal: listeners.signal};
+  window.addEventListener('scroll', reveal, options);
+  window.addEventListener('resize', reveal, options);
+  page._dispose = () => {
+    listeners.abort();
+    if (downloadUrl) URL.revokeObjectURL(downloadUrl);
+  };
+  document.body.append(page);
+  page.classList.add('open');
+  const destination = Math.max(0, page.getBoundingClientRect().top + scrollY);
+  window.scrollTo({top: destination, behavior: 'instant'});
+  activeMarkerStudio.classList.remove('open');
+  reveal();
+}
+function openFrameStudio(imageUrl,card){selectedGalleryCard=card;if(!activeFrameStudio){activeFrameStudio=document.createElement('section');activeFrameStudio.className='frame-studio-page';activeFrameStudio.setAttribute('aria-label','폴라로이드 프레임 선택');const frameCards=frameThemes.map(frameCarouselCardMarkup).join('');activeFrameStudio.innerHTML=`<button class="frame-studio-back" type="button" data-studio-action="back" aria-label="사진 모음으로 돌아가기">←</button><div class="frame-studio-shell"><header class="frame-studio-header"><div><p class="eyebrow">FRAME COLLECTION</p><h2>Pick Your Moment</h2><p>Choose a frame, then make it yours.</p></div></header><div class="frame-carousel-window"><div class="frame-carousel-track">${frameCards}${frameCards}</div></div><p class="frame-choice-name">White</p><div class="frame-selector-dots" aria-label="프레임 선택점">${frameThemes.map(theme=>`<button class="frame-selector-dot" type="button" data-frame-theme="${theme.key}" aria-label="${theme.name} 프레임" aria-pressed="false"></button>`).join('')}</div><p class="frame-picker-hint">Hover to lift · Select a frame to draw</p></div>`;activeFrameStudio.addEventListener('click',event=>{const cardButton=event.target.closest('.frame-carousel-card');if(cardButton&&selectedGalleryCard){setFrameStudioTheme(cardButton.dataset.frameTheme);applyFrameToGalleryCard(selectedGalleryCard,selectedFrameTheme,activeFrameStudio.dataset.photoUrl);activeFrameStudio.classList.remove('open');openMarkerStudio(activeFrameStudio.dataset.photoUrl,selectedGalleryCard);return;}const dot=event.target.closest('.frame-selector-dot');if(dot){if(activeFrameStudio._skipDotClick){activeFrameStudio._skipDotClick=false;return;}setFrameStudioTheme(dot.dataset.frameTheme);return;}if(event.target.closest('[data-studio-action="back"]'))activeFrameStudio.classList.remove('open');});const dots=activeFrameStudio.querySelector('.frame-selector-dots');let dotDrag=null;dots.addEventListener('pointerdown',event=>{dotDrag={id:event.pointerId,x:event.clientX,index:Math.max(0,frameThemes.findIndex(theme=>theme.key===selectedFrameTheme)),moved:false};dots.setPointerCapture(event.pointerId)});dots.addEventListener('pointermove',event=>{if(!dotDrag||event.pointerId!==dotDrag.id)return;const delta=event.clientX-dotDrag.x,steps=Math.round(-delta/22);if(Math.abs(delta)>8)dotDrag.moved=true;const index=(dotDrag.index+steps%frameThemes.length+frameThemes.length)%frameThemes.length;setFrameStudioTheme(frameThemes[index].key)});const endDotDrag=event=>{if(!dotDrag||event.pointerId!==dotDrag.id)return;if(dotDrag.moved){activeFrameStudio._skipDotClick=true;setTimeout(()=>{if(activeFrameStudio)activeFrameStudio._skipDotClick=false},0)}dotDrag=null};dots.addEventListener('pointerup',endDotDrag);dots.addEventListener('pointercancel',endDotDrag);}
+ if(activePrintGallery&&activeFrameStudio.parentElement!==activePrintGallery.parentElement)activePrintGallery.after(activeFrameStudio);else if(activePrintGallery&&activeFrameStudio.previousElementSibling!==activePrintGallery)activePrintGallery.after(activeFrameStudio);activeFrameStudio.dataset.photoUrl=imageUrl;activeFrameStudio.style.setProperty('--frame-photo',`url("${imageUrl}")`);setFrameStudioTheme(card.dataset.frameTheme||'white');activeFrameStudio.classList.add('open');}
 function createPrintGallery(imageUrl){
- const gallery=document.createElement('section');gallery.className='polaroid-gallery-page';gallery.dataset.capturedImage=imageUrl;gallery.setAttribute('aria-label','폴라로이드 갤러리');gallery.innerHTML='<div class="polaroid-gallery-sticky"><div class="polaroid-gallery-wall"></div></div>';
+ const gallery=document.createElement('section');gallery.className='polaroid-gallery-page';gallery.dataset.capturedImage=imageUrl;gallery.setAttribute('aria-label','폴라로이드 갤러리');gallery.innerHTML='<div class="polaroid-gallery-sticky"><h2 class="polaroid-gallery-title">Click<br>Your Moment</h2><div class="polaroid-gallery-wall"></div></div>';
  const wall=gallery.querySelector('.polaroid-gallery-wall');
  const collage=[
   [49,17,22,1.10,4,7],[64,7,36,.78,11,2],[39,32,39,.92,8,1],[56,39,-35,1.12,14,6],
@@ -153,21 +531,22 @@ function createPrintGallery(imageUrl){
  gallery._revealCards=cards;gallery._revealCount=cards.length;gallery._capturedSlot=slot;
  gallery.addEventListener('click',event=>{const card=event.target.closest('.gallery-captured[data-captured="true"]');if(card&&gallery.contains(card))openFrameStudio(imageUrl,card);});
  gallery.addEventListener('keydown',event=>{if((event.key==='Enter'||event.key===' ')&&event.target.matches('.gallery-captured[data-captured="true"]')){event.preventDefault();openFrameStudio(imageUrl,event.target);}});
- activePrintGallery=gallery;activePrintPage.after(gallery);return gallery;
+ activePrintGallery=gallery;screenSection.after(gallery);return gallery;
 }
 function updateScrollPrint(){
  if(!activePrintCard)return;
- if(scrollY<printStartScrollY-12){activePrintCard.remove();activePrintCard=null;activePrintGallery?.remove();activePrintGallery=null;activeFrameStudio?.remove();activeFrameStudio=null;activeMarkerStudio?.remove();activeMarkerStudio=null;finalPolaroidPage?.remove();finalPolaroidPage=null;selectedGalleryCard=null;activePrintPage?.remove();activePrintPage=null;screenSection.style.removeProperty('height');screenSection.style.removeProperty('--print-camera-y');document.body.classList.remove('print-scroll-active');screenSection.classList.remove('print-scroll-active','photo-captured');document.body.style.removeProperty('--print-progress');document.body.style.removeProperty('--print-text-rise');document.querySelectorAll('.front-camera,.back-camera,.screen-effect-dials,.screen-gesture-note').forEach(node=>{node.style.removeProperty('transform');node.style.removeProperty('opacity')});lcdCaptured.removeAttribute('src');cameraStatus.textContent='실시간 프리뷰 중';return;}
+ if(scrollY<printStartScrollY-12){activePrintCard.remove();activePrintCard=null;activePrintGallery?.remove();activePrintGallery=null;activeFrameStudio?.remove();activeFrameStudio=null;activeMarkerStudio?.remove();activeMarkerStudio=null;removeFinalPolaroidPage();selectedGalleryCard=null;screenSection.style.removeProperty('height');screenSection.style.removeProperty('--print-camera-y');document.body.classList.remove('print-scroll-active');screenSection.classList.remove('print-scroll-active','photo-captured');document.body.style.removeProperty('--print-progress');document.body.style.removeProperty('--print-text-rise');document.querySelectorAll('.front-camera,.back-camera,.screen-effect-dials').forEach(node=>{node.style.removeProperty('transform');node.style.removeProperty('opacity')});lcdCaptured.removeAttribute('src');cameraStatus.textContent='실시간 프리뷰 중';return;}
  const progress=Math.max(0,Math.min(1,(scrollY-printStartScrollY)/Math.max(1,innerHeight*.92)));
  screenSection.style.setProperty('--print-camera-y',`${progress*innerHeight*1.38}px`);
- const dials=document.querySelector('.screen-effect-dials'),gestureNote=document.querySelector('.screen-gesture-note');dials.style.transform=`translateY(${-progress*innerHeight*.28}px)`;dials.style.opacity=String(1-progress);gestureNote.style.transform=`translateY(${-progress*innerHeight*.9}px)`;gestureNote.style.opacity=String(1-progress);
- activePrintCard.style.opacity='1';
+ const dials=document.querySelector('.screen-effect-dials');dials.style.transform=`translateY(${-progress*innerHeight*.28}px)`;dials.style.opacity=String(1-progress);
+ activePrintCard.style.setProperty('--print-paper-offset', String(1 - progress));
+ activePrintCard.style.setProperty('--print-paper-opacity', String(Math.min(1, progress / .22)));
  const printImage=activePrintCard.querySelector('.photo-art'),clarity=progress;
  printImage.style.filter=`blur(${(1-clarity)*16}px) saturate(${.08+clarity*.92}) brightness(${.48+clarity*.52}) contrast(${.78+clarity*.22})`;
  printImage.style.opacity=String(.08+clarity*.92);
  let galleryProgress=0,galleryEngaged=false;
  if(activePrintGallery){const rect=activePrintGallery.getBoundingClientRect();galleryProgress=Math.max(0,Math.min(1,(innerHeight*.55-rect.top)/Math.max(1,innerHeight*1.45)));galleryEngaged=galleryProgress>=1;activePrintGallery._revealCards.forEach(card=>card.classList.toggle('revealed',galleryProgress>=(Number(card.dataset.revealOrder)+1)/activePrintGallery._revealCount));}
- if(galleryEngaged&&!activePrintCard.classList.contains('gallery-in-place')){const layingCard=activePrintCard,from=layingCard.getBoundingClientRect();activePrintGallery._capturedSlot.append(layingCard);layingCard.classList.remove('scroll-print-polaroid','handoff-fixed');layingCard.classList.add('gallery-polaroid','gallery-captured','gallery-in-place','is-laying');layingCard.setAttribute('data-captured','true');layingCard.setAttribute('role','button');layingCard.tabIndex=0;layingCard.setAttribute('aria-label','촬영한 폴라로이드 선택하여 꾸미기');layingCard.style.removeProperty('opacity');layingCard.style.removeProperty('width');layingCard.style.removeProperty('padding');layingCard.style.removeProperty('transform');const to=layingCard.getBoundingClientRect(),dx=from.left+from.width/2-(to.left+to.width/2),dy=from.top+from.height/2-(to.top+to.height/2),sx=from.width/Math.max(1,to.width),sy=from.height/Math.max(1,to.height);layingCard.style.transformOrigin='center';layingCard.style.transition='none';layingCard.style.transform=`translate(${dx}px,${dy}px) scale(${sx},${sy})`;void layingCard.offsetWidth;requestAnimationFrame(()=>{if(!layingCard.isConnected)return;layingCard.style.transition='';layingCard.style.transform='rotate(-6deg)';});}
+ if(galleryEngaged&&!activePrintCard.classList.contains('gallery-in-place')){const layingCard=activePrintCard,from=layingCard.getBoundingClientRect();activePrintGallery._capturedSlot.append(layingCard);layingCard.classList.remove('scroll-print-polaroid','handoff-fixed');layingCard.classList.add('gallery-polaroid','gallery-captured','gallery-in-place','is-laying');layingCard.setAttribute('data-captured','true');layingCard.setAttribute('role','button');layingCard.tabIndex=0;layingCard.setAttribute('aria-label','촬영한 폴라로이드 선택하여 꾸미기');layingCard.style.removeProperty('opacity');layingCard.style.removeProperty('--print-paper-offset');layingCard.style.removeProperty('--print-paper-opacity');layingCard.style.removeProperty('width');layingCard.style.removeProperty('padding');layingCard.style.removeProperty('transform');const to=layingCard.getBoundingClientRect(),dx=from.left+from.width/2-(to.left+to.width/2),dy=from.top+from.height/2-(to.top+to.height/2),sx=from.width/Math.max(1,to.width),sy=from.height/Math.max(1,to.height);layingCard.style.transformOrigin='center';layingCard.style.transition='none';layingCard.style.transform=`translate(${dx}px,${dy}px) scale(${sx},${sy})`;void layingCard.offsetWidth;requestAnimationFrame(()=>{if(!layingCard.isConnected)return;layingCard.style.transition='';layingCard.style.transform='rotate(-6deg)';});}
  else if(!galleryEngaged&&activePrintCard.classList.contains('gallery-in-place')){document.body.append(activePrintCard);activePrintCard.classList.remove('gallery-polaroid','gallery-captured','gallery-in-place','is-laying');activePrintCard.classList.add('scroll-print-polaroid','handoff-fixed');activePrintCard.removeAttribute('data-captured');activePrintCard.removeAttribute('role');activePrintCard.removeAttribute('tabindex');activePrintCard.style.opacity='1';}
  if(galleryProgress>0&&!activePrintCard.classList.contains('gallery-in-place')){
   const mix=galleryProgress,fromWidth=Number(activePrintCard.dataset.printBaseWidth)||activePrintCard.getBoundingClientRect().width,toWidth=activePrintGallery._capturedSlot.offsetWidth;
@@ -183,12 +562,10 @@ function updateScrollPrint(){
 }
 function beginScrollPrint(imageUrl){
  if(activePrintCard)activePrintCard.remove();
- const needsSectionExtension=!activePrintPage;
- activeFrameStudio?.remove();activeFrameStudio=null;activeMarkerStudio?.remove();activeMarkerStudio=null;finalPolaroidPage?.remove();finalPolaroidPage=null;markerHistory=[];selectedGalleryCard=null;
+ const needsSectionExtension=!activePrintGallery;
+ activeFrameStudio?.remove();activeFrameStudio=null;activeMarkerStudio?.remove();activeMarkerStudio=null;removeFinalPolaroidPage();markerHistory=[];selectedGalleryCard=null;
  activePrintGallery?.remove();activePrintGallery=null;
- activePrintPage?.remove();
  if(needsSectionExtension)screenSection.style.height=`${screenSection.offsetHeight+innerHeight*1.4}px`;
- activePrintPage=document.createElement('section');activePrintPage.className='print-final-page active';activePrintPage.setAttribute('aria-label','촬영한 폴라로이드');activePrintPage.innerHTML='<div class="print-final-sticky"></div>';screenSection.after(activePrintPage);
  createPrintGallery(imageUrl);
  const card=document.createElement('div');card.className='scroll-print-polaroid';
  card.innerHTML='<div class="photo-art"></div><div class="instant-caption">a moment to keep</div>';
@@ -217,14 +594,56 @@ function takeGesturePhoto(){
   lcdCaptured.src=canvas.toDataURL('image/jpeg',.98);screenSection.classList.add('photo-captured');beginScrollPrint(lcdCaptured.src);cameraStatus.textContent='사진이 멈췄어요. 스크롤해 출력하세요.';captureResetTimer=setTimeout(()=>{captureResetTimer=null;gestureBusy=false;},1000);
  },1000);
 }
+function detectsVictorySign(points) {
+  const aspect = lcdLive.videoWidth / lcdLive.videoHeight;
+  const wrist = points[0];
+  const palm = Math.hypot((points[9].x - wrist.x) * aspect, points[9].y - wrist.y);
+  const extended = (mcp, pip, tip) => {
+    const a = points[mcp], b = points[pip], c = points[tip];
+    const ax = (b.x - a.x) * aspect, ay = b.y - a.y;
+    const bx = (c.x - b.x) * aspect, by = c.y - b.y;
+    const length = Math.hypot(ax, ay) * Math.hypot(bx, by);
+    return length > 0 && (ax * bx + ay * by) / length > .76
+      && Math.hypot((c.x - wrist.x) * aspect, c.y - wrist.y)
+        > Math.hypot((b.x - wrist.x) * aspect, b.y - wrist.y) + palm * .12;
+  };
+  const spread = Math.hypot((points[8].x - points[12].x) * aspect, points[8].y - points[12].y);
+  return palm > 0 && spread > palm * .28
+    && extended(5, 6, 8) && extended(9, 10, 12)
+    && !extended(13, 14, 16) && !extended(17, 18, 20);
+}
+
+function updateVictoryCapture(visible, points, now) {
+  if (!visible || !points || !detectsVictorySign(points)) {
+    vStartAt = null;
+    lastV = false;
+    return;
+  }
+  if (lastV || gestureBusy || screenSection.classList.contains('photo-captured')) return;
+  vStartAt ??= now;
+  if (now - vStartAt < 280) return;
+  lastV = true;
+  takeGesturePhoto();
+}
+
 function detectGestures(){
- if(!gestureLoop||(!screenVisible&&!filterTestVisible)||!handLandmarker||!cameraStream||!lcdLive.videoWidth)return;
- try{const result=handLandmarker.detectForVideo(lcdLive,performance.now()),points=result.landmarks?.[0],now=performance.now();if(points){const index=fingerUp(points,8,6),middle=fingerUp(points,12,10),ring=fingerUp(points,16,14),pinky=fingerUp(points,20,18);const spread=Math.hypot(points[8].x-points[12].x,points[8].y-points[12].y);const v=index&&middle&&!ring&&!pinky&&spread>.055,open=index&&middle&&ring&&pinky,fist=!index&&!middle&&!ring&&!pinky;
-  if(screenVisible&&v){if(!lastV)vStartAt=now;if(now-vStartAt>350&&!gestureBusy){takeGesturePhoto();lastV=true;}}else{lastV=false;vStartAt=0;}
+ if(!gestureLoop||(!screenVisible&&!filterTestVisible)||!handLandmarker||!cameraStream)return;
+ if (!lcdLive.videoWidth || !lcdLive.videoHeight) { requestAnimationFrame(detectGestures); return; }
+ try{const result=handLandmarker.detectForVideo(lcdLive,performance.now()),points=result.landmarks?.[0],now=performance.now();if(points){const index=fingerUp(points,8,6),middle=fingerUp(points,12,10),ring=fingerUp(points,16,14),pinky=fingerUp(points,20,18);const open=index&&middle&&ring&&pinky,fist=!index&&!middle&&!ring&&!pinky;
+  const rect = screenSection.getBoundingClientRect();
+  const inCameraScene = screenVisible && rect.top < innerHeight * .5 && rect.bottom > innerHeight * .5;
+  updateVictoryCapture(inCameraScene, points, now);
+  if (inCameraScene) {
+    const kind = screenSection.classList.contains('photo-captured') ? null : fist ? 'film' : open ? 'lens' : null;
+    updateCameraHandSwipe(kind, (points[0].x + points[9].x) / 2, now);
+    fistLastAngle = null; fistRotationAccum = 0; waveSide = 0; waveChanges = 0;
+  } else {
+  cameraHandSwipe = null;
   if(fist){const angle=Math.atan2(points[17].y-points[5].y,points[17].x-points[5].x);if(fistLastAngle!==null){let delta=angle-fistLastAngle;if(delta>Math.PI)delta-=Math.PI*2;if(delta< -Math.PI)delta+=Math.PI*2;if(Math.abs(delta)<.42)fistRotationAccum+=delta;else fistRotationAccum=0;if(Math.abs(fistRotationAccum)>.68&&now-lastLensGestureAt>520){setLensEffect(lensIndex+Math.sign(fistRotationAccum));cameraStatus.textContent=`렌즈 효과 · ${lensEffects[lensIndex].name}`;fistRotationAccum=0;lastLensGestureAt=now;}}fistLastAngle=angle;}else{fistLastAngle=null;fistRotationAccum=0;}
   if(open){const palmX=(points[0].x+points[9].x)/2,side=palmX<.43?-1:palmX>.57?1:0;if(now-waveStartedAt>1700){waveStartedAt=now;waveSide=0;waveChanges=0;}if(side&&!waveSide){waveSide=side;waveStartedAt=now;waveLastChangeAt=now;}else if(side&&waveSide!==side&&now-waveLastChangeAt>130){waveSide=side;waveLastChangeAt=now;waveChanges++;if(waveChanges>=2&&now-lastWaveFilterAt>700){setFilter(filterIndex+1);cameraStatus.textContent=`필름 효과 · ${filters[filterIndex][0]}`;waveChanges=0;waveStartedAt=now;lastWaveFilterAt=now;}}}
   else{waveSide=0;waveChanges=0;waveStartedAt=0;waveLastChangeAt=0;}
- }else{lastV=false;vStartAt=0;fistLastAngle=null;fistRotationAccum=0;waveSide=0;waveChanges=0;waveStartedAt=0;waveLastChangeAt=0;}}catch(error){console.warn('Hand tracking frame skipped',error);}
+ }
+ }else{lastV=false;vStartAt=null;cameraHandSwipe=null;fistLastAngle=null;fistRotationAccum=0;waveSide=0;waveChanges=0;waveStartedAt=0;waveLastChangeAt=0;}}catch(error){console.warn('Hand tracking frame skipped',error);}
  requestAnimationFrame(detectGestures);
 }
 const cameraShutterHit=document.querySelector('#camera-shutter-hit'),filterLeverHit=document.querySelector('#filter-lever-hit');
@@ -240,7 +659,7 @@ window.addEventListener('pagehide',()=>stopCamera(false));
 startCamera();
 // Shared cinematic scroll atmosphere and restrained chapter motion.
 const colorChapter=document.querySelector('.color-section'), screenChapter=document.querySelector('.screen-section');
-function cinematicScroll(){const vh=innerHeight||800, heroChapter=document.querySelector(".hero"), heroRect=heroChapter.getBoundingClientRect(), heroP=Math.max(0,Math.min(1,(-heroRect.top)/(heroChapter.offsetHeight-vh))), heroCopy=document.querySelector(".hero-copy"), heroWords=[...document.querySelectorAll(".hero-word")];heroCopy.style.transform=`translateY(${-heroP*28}px)`;heroCopy.style.opacity=String(1-Math.max(0,heroP-.25)*1.2);heroWords.forEach((word,i)=>{word.style.translate=`${(i%2?1:-1)*heroP*90}px ${heroP*(i-1)*28}px`;word.style.opacity=String(1-Math.max(0,heroP-.7)*2)});const colorRect=colorChapter.getBoundingClientRect(), screenRect=screenChapter.getBoundingClientRect();const colorP=Math.max(0,Math.min(1,(-colorRect.top)/(colorChapter.offsetHeight-vh)));const screenP=Math.max(0,Math.min(1,(-screenRect.top)/(screenChapter.offsetHeight-vh)));const y=Math.sin(scrollY/850)*5;document.body.style.setProperty('--scene-y',`${y}%`);document.body.style.setProperty('--scene-x',`${Math.sin(scrollY/1100)*4}%`);document.body.style.setProperty('--scene-hue',`${Math.sin(scrollY/1700)*7}deg`);const colorHead=colorChapter.querySelector('.color-copy'), colorCamera=colorChapter.querySelector('.color-camera'), swatches=colorChapter.querySelector('.swatches');colorHead.style.transform=`translateY(${-colorP*22}px)`;colorHead.style.opacity=String(1-Math.max(0,colorP-.35)*.7);colorCamera.style.transform=`translateY(${Math.sin(colorP*Math.PI)*-10}px) scale(${1+Math.sin(colorP*Math.PI)*.025})`;swatches.style.transform=`translateY(${(colorP-.5)*-22}px)`;const intro=screenChapter.querySelector('.screen-intro'), layout=screenChapter.querySelector('.screen-layout');intro.style.transform=`translateY(${-screenP*30}px)`;intro.style.opacity=String(1-Math.max(0,screenP-.4)*.75);layout.style.transform=`translateY(${Math.sin(screenP*Math.PI)*-14}px) scale(${1+Math.sin(screenP*Math.PI)*.025})`;}
+function cinematicScroll(){const vh=innerHeight||800;const colorRect=colorChapter.getBoundingClientRect();const colorP=Math.max(0,Math.min(1,(-colorRect.top)/(colorChapter.offsetHeight-vh)));const y=Math.sin(scrollY/850)*5;document.body.style.setProperty('--scene-y',`${y}%`);document.body.style.setProperty('--scene-x',`${Math.sin(scrollY/1100)*4}%`);document.body.style.setProperty('--scene-hue',`${Math.sin(scrollY/1700)*7}deg`);const colorHead=colorChapter.querySelector('.color-copy'), colorCamera=colorChapter.querySelector('.color-camera'), swatches=colorChapter.querySelector('.swatches');colorHead.style.transform=`translateY(${-colorP*22}px)`;colorHead.style.opacity=String(1-Math.max(0,colorP-.35)*.7);colorCamera.style.transform=`translateY(${Math.sin(colorP*Math.PI)*-10}px) scale(${1+Math.sin(colorP*Math.PI)*.025})`;swatches.style.transform=`translateY(${(colorP-.5)*-22}px)`;}
 window.addEventListener('scroll',cinematicScroll,{passive:true});window.addEventListener('resize',cinematicScroll);cinematicScroll();
 
 // The on-screen shutter uses the same real camera capture flow.
@@ -265,16 +684,24 @@ function updateExplodedTarget(){
   heading.style.opacity=String(1-smoothFade);
   heading.style.transform=`translateY(calc(-50% - ${smoothFade*18}px))`;
   if(Number.isFinite(explodeVideo.duration)&&explodeVideo.duration>0){
-    const filmProgress=Math.max(0,Math.min(1,(p-.08)/.9));
-    explodeTarget=filmProgress*explodeVideo.duration;
+    const filmProgress=Math.max(0,Math.min(1,(p-.08)/.82));
+    explodeTarget = filmProgress * Math.max(0, explodeVideo.duration - .04);
     if(!explodeFrame)explodeFrame=requestAnimationFrame(scrubExplodedVideo);
   }
 }
 function scrubExplodedVideo(){
   if(!Number.isFinite(explodeVideo.duration)||explodeVideo.duration<=0){explodeFrame=0;return}
-  const delta=explodeTarget-explodeVideo.currentTime;
-  if(Math.abs(delta)<.035){explodeVideo.currentTime=explodeTarget;explodeFrame=0;return}
-  explodeVideo.currentTime+=delta*.14;
+  if (explodeVideo.seeking) {
+    explodeFrame = requestAnimationFrame(scrubExplodedVideo);
+    return;
+  }
+  const delta = explodeTarget - explodeVideo.currentTime;
+  if (Math.abs(delta) < .035) {
+    if (Math.abs(delta) > .002) explodeVideo.currentTime = explodeTarget;
+    explodeFrame = 0;
+    return;
+  }
+  explodeVideo.currentTime += delta * .095;
   explodeFrame=requestAnimationFrame(scrubExplodedVideo);
 }
 explodeVideo.pause();
@@ -283,76 +710,90 @@ window.addEventListener('scroll',updateExplodedTarget,{passive:true});
 window.addEventListener('resize',updateExplodedTarget);
 updateExplodedTarget();
 
-// Reveal the next camera-screen chapter through a circular wipe.
-const screenStickyReveal=document.querySelector('.screen-sticky');
-function updateScreenCircleReveal(){const rect=screenChapter.getBoundingClientRect(),arrival=Math.max(0,Math.min(1,(innerHeight-rect.top)/Math.max(1,innerHeight)));screenStickyReveal.style.setProperty('--screen-circle-radius',`${arrival*65}vmax`)}
-window.addEventListener('scroll',updateScreenCircleReveal,{passive:true});window.addEventListener('resize',updateScreenCircleReveal);updateScreenCircleReveal();
-
-// Cinematic crossfades are limited to the product tour. The camera, print,
-// gallery, and frame editor keep their native continuous scroll behavior.
-(()=>{
- const chapters=[
-  {section:document.querySelector('.hero'),scene:document.querySelector('.hero-scene')},
-  {section:document.querySelector('.exploded-section'),scene:document.querySelector('.exploded-sticky')},
-  {section:document.querySelector('.details'),scene:document.querySelector('.detail-sticky')},
-  {section:document.querySelector('#filter-lab'),scene:document.querySelector('.filter-test-sticky')}
- ].filter(chapter=>chapter.section&&chapter.scene);
- let hold=null,transitioning=false,holdTimer=0,releaseTimer=0,cooldownUntil=0;
- const sectionTop=section=>section.getBoundingClientRect().top+scrollY;
- const sectionEnd=section=>sectionTop(section)+section.offsetHeight-innerHeight;
- const clearHold=()=>{hold=null;clearTimeout(holdTimer)};
- function snapToBoundary(index,direction){
-  clearHold();hold={index,direction,readyAt:performance.now()+480};
-  const boundary=direction>0?sectionEnd(chapters[index].section):sectionTop(chapters[index].section);
-  window.scrollTo({top:Math.max(0,boundary),behavior:'smooth'});
-  holdTimer=setTimeout(()=>{if(hold)hold.readyAt=performance.now()},480);
- }
- function transition(index,direction){
-  const from=chapters[index],to=chapters[index+direction];if(!from||!to)return;
-  transitioning=true;clearHold();clearTimeout(releaseTimer);
-  const outgoing=from.scene,incoming=to.scene;
-  outgoing.classList.remove('cinema-out','cinema-ready','cinema-in');
-  incoming.classList.remove('cinema-out','cinema-ready','cinema-in');
-  outgoing.classList.add('cinema-held');incoming.classList.add('cinema-held','cinema-ready');
-  outgoing.style.removeProperty('opacity');incoming.style.removeProperty('opacity');
-  const destination=direction>0?sectionTop(to.section):sectionEnd(to.section);
-  window.scrollTo({top:Math.max(0,destination),behavior:'instant'});
-  requestAnimationFrame(()=>requestAnimationFrame(()=>{
-   outgoing.classList.add('cinema-out');
-   setTimeout(()=>{incoming.classList.remove('cinema-ready');incoming.classList.add('cinema-in');incoming.style.removeProperty('opacity')},320);
+// Let the scroll position blend full-screen scenes across each chapter boundary.
+(() => {
+  const tourChapters = [
+    ['#home', '.hero-scene'],
+    ['#disassembly', '.exploded-sticky'],
+    ['#details', '.detail-sticky'],
+    ['#filter-lab', '.filter-test-sticky'],
+    ['#screen', '.screen-sticky']
+  ].map(([section, scene]) => ({
+    section: document.querySelector(section),
+    scene: document.querySelector(scene)
   }));
-  releaseTimer=setTimeout(()=>{
-   outgoing.classList.remove('cinema-held','cinema-out');incoming.classList.remove('cinema-held','cinema-ready','cinema-in');
-   outgoing.style.removeProperty('opacity');incoming.style.removeProperty('opacity');
-   transitioning=false;cooldownUntil=performance.now()+420;
-  },1680);
- }
- function onWheel(event){
-  if(!event.deltaY||chapters.length<2)return;
-  const now=performance.now(),direction=Math.sign(event.deltaY);
-  if(transitioning||now<cooldownUntil){event.preventDefault();return}
-  if(hold){
-   event.preventDefault();
-   if(direction===hold.direction&&now>=hold.readyAt)transition(hold.index,hold.direction);
-   else if(direction!==hold.direction)clearHold();
-   return;
+  const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+  let active = [];
+
+  function clearScene({scene}) {
+    scene.classList.remove('chapter-blend', 'chapter-blend-in');
+    scene.style.removeProperty('--chapter-opacity');
   }
-  const position=scrollY,reach=Math.max(110,Math.abs(event.deltaY)*1.5+35);
-  if(direction>0){
-   for(let i=0;i<chapters.length-1;i++){
-    const edge=sectionEnd(chapters[i].section);
-    if(position<=edge+4&&position+reach>=edge){event.preventDefault();snapToBoundary(i,1);return}
-   }
-  }else{
-   for(let i=1;i<chapters.length;i++){
-    const edge=sectionTop(chapters[i].section);
-    if(position>=edge-4&&position-reach<=edge){event.preventDefault();snapToBoundary(i,-1);return}
-   }
+
+  function updateChapterBlend() {
+    const viewport = document.documentElement.clientHeight;
+    const chapters = [...tourChapters];
+    if (activePrintGallery?.isConnected) {
+      chapters.push({section: activePrintGallery, scene: activePrintGallery.querySelector('.polaroid-gallery-sticky')});
+    }
+    if (finalPolaroidPage?.isConnected && finalPolaroidPage.classList.contains('open')) {
+      chapters.push({section: finalPolaroidPage, scene: finalPolaroidPage.querySelector('.final-polaroid-stage')});
+    }
+    let next = [];
+    let progress = 0;
+    if (!reducedMotion.matches) {
+      const index = chapters.findIndex(({section}, i) => {
+        if (!i) return false;
+        const top = section.getBoundingClientRect().top;
+        return top > 0 && top < viewport;
+      });
+      if (index > 0) {
+        next = [chapters[index - 1], chapters[index]];
+        progress = 1 - next[1].section.getBoundingClientRect().top / viewport;
+        progress = progress * progress * (3 - 2 * progress);
+      }
+    }
+
+    active.filter(chapter => !next.some(entry => entry.scene === chapter.scene)).forEach(clearScene);
+    next.forEach(({scene}, index) => {
+      scene.classList.add('chapter-blend');
+      scene.classList.toggle('chapter-blend-in', index === 1);
+      // The incoming opaque scene fades over the outgoing one without dimming the whole frame.
+      scene.style.setProperty('--chapter-opacity', index ? progress : 1);
+    });
+    active = next;
   }
- }
- window.addEventListener('wheel',onWheel,{passive:false});
+
+  window.addEventListener('scroll', updateChapterBlend, {passive: true});
+  window.addEventListener('resize', updateChapterBlend);
+  window.addEventListener('pageshow', updateChapterBlend);
+  reducedMotion.addEventListener('change', updateChapterBlend);
+  updateChapterBlend();
 })();
 
+const siteHeader = document.querySelector('.site-header');
+const touchNavigation = matchMedia('(hover: none)');
 
+siteHeader.addEventListener('click', event => {
+  const link = event.target.closest('a[href^="#"]');
+  if (!link) {
+    if (touchNavigation.matches) siteHeader.classList.toggle('is-revealed');
+    return;
+  }
+  if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+  const section = document.getElementById(link.hash.slice(1));
+  if (!section) return;
+  event.preventDefault();
 
+  activeFrameStudio?.classList.remove('open');
+  activeMarkerStudio?.classList.remove('open');
+  siteHeader.classList.remove('is-revealed');
+  if (location.hash !== link.hash) history.pushState(null, '', link.hash);
+  section.setAttribute('tabindex', '-1');
+  section.focus({preventScroll: true});
+  section.scrollIntoView({block: 'start', behavior: 'instant'});
+});
 
+document.addEventListener('pointerdown', event => {
+  if (!siteHeader.contains(event.target)) siteHeader.classList.remove('is-revealed');
+});
